@@ -151,7 +151,7 @@ module.exports = async (sock, msg, from, sender, text) => {
 
         if (!textoSemanal) {
             await sock.sendMessage(from, {
-                text: `ℹ️ Envie: \`${prefix}configurar semanal/[texto da tabela semanal]\`\n\n*Exemplo:*\n${prefix}configurar semanal/\n857MB ➜ 30MT\n1.7GB ➜ 45MT\n3.4GB ➜ 95MT\n7.2GB ➜ 190MT`
+                text: `ℹ️ Envie: \`${prefix}configurar semanal/[texto da tabela semanal]\`\n\n*Exemplo:*\n${prefix}configurar semanal/\n600MB ➜ 20MT\n1.5GB ➜ 50MT\n3.2GB ➜ 100MT\n6.5GB ➜ 200MT`
             }, { quoted: msg })
             return true
         }
