@@ -24,7 +24,8 @@ function palavraDoComando(texto) {
     .replace(/[​-‏‪-‮⁠﻿]/g, '')
     .trim()
     .toLowerCase()
-  const m = t.match(/^[^a-z0-9\s]{1,3}\s?([a-z0-9]+)/)
+  // Só as letras iniciais: ".conect258851088066" (número colado) conta como "conect"
+  const m = t.match(/^[^a-z0-9\s]{1,3}\s?([a-z]+)/)
   return m ? m[1] : ''
 }
 
@@ -49,4 +50,21 @@ function mensagemBloqueada(gid, texto) {
   return !PERMITIDOS.has(palavra)
 }
 
-module.exports = { PERMITIDOS, palavraDoComando, grupoAutorizado, definirAutorizacao, mensagemBloqueada }
+// Comandos de ligação de sub-bots: se a mãe os ignorar por o grupo não estar autorizado, avisa
+const COMANDOS_LIGACAO = new Set(['conect', 'conectar', 'qr', 'qrcode', 'subbot', 'subbots'])
+const avisados = new Map() // grupo -> quando foi avisado
+const JANELA_AVISO_MS = 10 * 60 * 1000
+
+/** Deve a mãe explicar porque ignorou este comando? (1 aviso por grupo a cada 10 min) */
+function deveAvisarNaoAutorizado(gid, texto, agora = Date.now()) {
+  if (grupoAutorizado(gid)) return false
+  if (!COMANDOS_LIGACAO.has(palavraDoComando(texto))) return false
+  const ultimo = avisados.get(gid)
+  if (ultimo !== undefined && agora - ultimo < JANELA_AVISO_MS) return false
+  avisados.set(gid, agora)
+  return true
+}
+
+const AVISO_NAO_AUTORIZADO = '⚠️ Este grupo ainda não está autorizado para a conexão mãe, por isso ignorei o comando.\n\nO dono tem de enviar aqui: *.botmae autorizar*'
+
+module.exports = { deveAvisarNaoAutorizado, AVISO_NAO_AUTORIZADO, PERMITIDOS, palavraDoComando, grupoAutorizado, definirAutorizacao, mensagemBloqueada }

@@ -44,3 +44,20 @@ test('remover autorizacao volta a bloquear', () => {
   assert.strictEqual(botMae.grupoAutorizado(G), false)
   assert.strictEqual(botMae.mensagemBloqueada(G, '.menu'), true)
 })
+
+test('número colado ao comando não escapa à lista de comandos permitidos', () => {
+  assert.strictEqual(botMae.palavraDoComando('.conect258851088066'), 'conect')
+  assert.strictEqual(botMae.palavraDoComando('.QR'), 'qr')
+})
+
+test('aviso de grupo não autorizado só para comandos de ligação e uma vez por janela', () => {
+  const G2 = '120363000000000002@g.us'
+  const t0 = 1_000_000
+  assert.strictEqual(botMae.deveAvisarNaoAutorizado(G2, '.menu', t0), false)
+  assert.strictEqual(botMae.deveAvisarNaoAutorizado(G2, '.tabela', t0), false)
+  assert.strictEqual(botMae.deveAvisarNaoAutorizado(G2, '.conect 258851088066', t0), true)
+  assert.strictEqual(botMae.deveAvisarNaoAutorizado(G2, '.conect258851088066', t0 + 60_000), false)
+  assert.strictEqual(botMae.deveAvisarNaoAutorizado(G2, '.qr', t0 + 11 * 60_000), true)
+  botMae.definirAutorizacao(G2, true)
+  assert.strictEqual(botMae.deveAvisarNaoAutorizado(G2, '.conect 258851088066', t0 + 30 * 60_000), false)
+})

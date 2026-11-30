@@ -68,12 +68,11 @@ module.exports = async (sock, msg, from, sender, text) => {
                         aluguelStatus = 'off'
                         diasRestantes = '0'
                     }
-                } else if (grupoInfo.duracao === 'permanente' || grupoInfo.duracao === 'perm' || grupoInfo.isVitalicio === true) {
+                } else {
+                    // ".aluguel permanente" grava authorized:true e apaga expiraEm/duracao:
+                    // autorizado sem data de fim é permanente (igual ao .aluguel e ao filtro de licença).
                     aluguelStatus = 'on'
                     diasRestantes = 'Vitalício'
-                } else {
-                    aluguelStatus = 'off'
-                    diasRestantes = '0'
                 }
             } else {
                 aluguelStatus = 'off'
