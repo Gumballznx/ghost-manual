@@ -29,6 +29,14 @@ module.exports = async (sock, msg, from, sender, text) => {
   if (!trimmed.startsWith(prefix)) return false
 
   const args = trimmed.slice(prefix.length).trim().split(/\s+/)
+  // ".conect258851088066" (colado) vira ".conect 258851088066"
+  const colado = (args[0] || '').match(/^(conect|conectar)(\+?\d{8,})$/i)
+  if (colado) args.splice(0, 1, colado[1], colado[2])
+  // ".conect 258 851088066" (número partido em pedaços): junta os pedaços
+  if (/^(conect|conectar)$/i.test(args[0] || '') && args.length > 2 && args.slice(1).every(a => /^\+?\d+$/.test(a))) {
+    const junto = args.slice(1).join('').replace(/^\+/, '')
+    if (junto.length >= 9 && junto.length <= 13) args.splice(1, args.length - 1, junto)
+  }
   const command = (args[0] || '').toLowerCase()
 
   const isSubbotCmd = command === 'subbot' || command === 'subbots'

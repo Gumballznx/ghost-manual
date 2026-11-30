@@ -325,7 +325,12 @@ async function processarMensagemIndividual(sock, msg) {
             dono = isOwnerCheck(quem, msg) || isSubdonoCheck(quem)
           } catch {}
         }
-        if (!dono) return
+        if (!dono) {
+          if (botMae.deveAvisarNaoAutorizado(remoteJid, textoMae)) {
+            try { await sock.sendMessage(remoteJid, { text: botMae.AVISO_NAO_AUTORIZADO }, { quoted: msg }) } catch {}
+          }
+          return
+        }
       }
     }
   }
