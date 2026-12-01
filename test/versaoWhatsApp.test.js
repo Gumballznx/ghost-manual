@@ -10,12 +10,9 @@ test('usa a revisão do sw.js do WhatsApp Web', async () => {
   assert.deepStrictEqual(v, [2, 3000, 1049000000])
 })
 
-test('sw.js falha: usa o check-update', async () => {
+test('sw.js falha (400 no servidor): usa a lista do Baileys se for mais nova que o mínimo', async () => {
   _limpar()
-  const v = await versaoWhatsApp({
-    ler: async url => { if (url.includes('sw.js')) throw new Error('HTTP 400'); return JSON.stringify({ currentVersion: '2.3000.1049500000' }) },
-    doBaileys: async () => ({ version: [2, 3000, 1] })
-  })
+  const v = await versaoWhatsApp({ ler: async () => { throw new Error('HTTP 400') }, doBaileys: async () => ({ version: [2, 3000, 1049500000] }) })
   assert.deepStrictEqual(v, [2, 3000, 1049500000])
 })
 
@@ -31,5 +28,5 @@ test('nada responde: usa o mínimo; e guarda 30 min', async () => {
   const deps = { agora: () => 5, ler: async () => { n++; throw new Error('x') }, doBaileys: async () => { throw new Error('y') } }
   assert.deepStrictEqual(await versaoWhatsApp(deps), VERSAO_MINIMA)
   await versaoWhatsApp(deps)
-  assert.strictEqual(n, 2)
+  assert.strictEqual(n, 1)
 })

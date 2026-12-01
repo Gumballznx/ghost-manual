@@ -1,8 +1,8 @@
 // Versão do WhatsApp Web anunciada ao ligar. Se for velha, o WhatsApp recusa a ligação com 405
 // (todos os bots e sub-bots ficam em ciclo de reconexão). Ordem:
 //   1) sw.js do web.whatsapp.com (client_revision), com cabeçalhos de navegador
-//   2) web.whatsapp.com/check-update (currentVersion)
-//   3) lista do Baileys no GitHub (pode estar atrasada)
+//   2) lista do Baileys no GitHub (pode estar atrasada)
+// (o check-update do WhatsApp devolve um formato antigo, 2.2413.x, e não serve)
 // Nunca anuncia menos do que VERSAO_MINIMA. Guarda o resultado 30 min.
 const https = require('https')
 const baileys = require('@whiskeysockets/baileys')
@@ -61,7 +61,6 @@ async function versaoWhatsApp(deps = {}) {
     const ler = deps.ler || obterTexto
     const fontes = [
         ['web.whatsapp.com/sw.js', () => doSwJs(ler)],
-        ['web.whatsapp.com/check-update', () => doCheckUpdate(ler)],
         ['lista do Baileys', async () => {
             const r = await (deps.doBaileys || baileys.fetchLatestBaileysVersion)()
             return r && Array.isArray(r.version) ? r.version : null
