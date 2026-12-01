@@ -327,6 +327,46 @@ class SubbotManager {
     return { ok: true }
   }
 
+  // ---- Vínculos guardados (não dependem da sessão) -----------------------------------
+  // Guardam-se por número do sub-bot e por quem o ligou. Se a sessão cair e o sub-bot religar
+  // (mesmo número, ou outro número da mesma pessoa), os grupos voltam sozinhos. Só se perdem
+  // com .subbot desvincular no grupo ou .delsubbot.
+  donoDigitos(jidOuNumero) {
+    return jidOuNumero ? String(jidOuNumero).split('@')[0].split(':')[0].replace(/\D/g, '') : ''
+  }
+
+  guardarVinculo(num, gid) {
+    if (!this.dados.vinculosGuardados) this.dados.vinculosGuardados = { porNumero: {}, porDono: {} }
+    const vg = this.dados.vinculosGuardados
+    const add = (mapa, chave) => {
+      if (!chave) return
+      const lista = mapa[chave] || (mapa[chave] = [])
+      if (!lista.includes(gid)) lista.push(gid)
+    }
+    add(vg.porNumero, num)
+    add(vg.porDono, this.donoDigitos(this.dados.subbots[num]?.criadoPor))
+  }
+
+  esquecerVinculoGuardado(gid) {
+    const vg = this.dados.vinculosGuardados
+    if (!vg) return
+    for (const mapa of [vg.porNumero || {}, vg.porDono || {}]) {
+      for (const k of Object.keys(mapa)) {
+        mapa[k] = (mapa[k] || []).filter(g => g !== gid)
+        if (!mapa[k].length) delete mapa[k]
+      }
+    }
+  }
+
+  gruposGuardados(num, criadoPor) {
+    const vg = this.dados.vinculosGuardados || {}
+    const doNumero = (vg.porNumero || {})[num] || []
+    if (doNumero.length) return [...doNumero]
+    const antigos = (this.dados.vinculosAnteriores || {})[num]?.grupos || []
+    if (antigos.length) return [...antigos]
+    return [...((vg.porDono || {})[this.donoDigitos(criadoPor)] || [])]
+  }
+
   vincularGrupo(numero, groupId) {
     const num = this.normalizarNumero(numero)
     const gid = this.normalizarGrupoId(groupId)
@@ -350,8 +390,9 @@ class SubbotManager {
     if (!sb.grupos) sb.grupos = []
     if (!sb.grupos.includes(gid)) {
       sb.grupos.push(gid)
-      this.salvarDados()
     }
+    this.guardarVinculo(num, gid)
+    this.salvarDados()
     this.groupToSubbot.set(gid, num)
     const active = this.activeSubbots.get(num)
     if (active && !active.grupos.includes(gid)) {
@@ -360,8 +401,9 @@ class SubbotManager {
     return true
   }
 
-  desvincularGrupo(groupId) {
-    let alterado = false
+  desvincularGrupo(groupId, intencional = true) {
+    if (intencional) this.esquecerVinculoGuardado(groupId)
+    let alterado = !!intencional
     for (const [num, sb] of Object.entries(this.dados.subbots)) {
       if (sb.grupos && sb.grupos.includes(groupId)) {
         sb.grupos = sb.grupos.filter(g => g !== groupId)
@@ -634,20 +676,20 @@ class SubbotManager {
         // Restaurar SÓ os grupos que o dono da conexão vinculou (.subbot vincular).
         // Antes, todos os grupos em que o número participava eram vinculados sozinhos.
         let gruposVinculados = this.dados.subbots[num]?.grupos || subbotEntry.grupos || []
-        // Religado depois de o WhatsApp o ter deslogado: repõe os grupos que tinha (se nenhum
-        // outro sub-bot os tiver apanhado entretanto). Vale 30 dias.
-        const anteriores = this.dados.vinculosAnteriores?.[num]
-        if (!gruposVinculados.length && anteriores && Date.now() - Number(anteriores.em || 0) < 30 * 24 * 3600 * 1000) {
-          const repostos = (anteriores.grupos || []).filter(gid => {
+        // Sessão caiu e voltou (ou a mesma pessoa religou com outro número): repõe os grupos
+        // guardados, se nenhum outro sub-bot ativo os tiver.
+        if (!gruposVinculados.length && this.dados.subbots[num]) {
+          const repostos = this.gruposGuardados(num, this.dados.subbots[num].criadoPor || autorJid).filter(gid => {
             const dono = this.groupToSubbot.get(gid)
             return !dono || dono === num
           })
-          if (repostos.length && this.dados.subbots[num]) {
+          if (repostos.length) {
             this.dados.subbots[num].grupos = repostos
             gruposVinculados = repostos
-            console.log(`[SUBBOT ${num}] 🔗 ${repostos.length} grupo(s) vinculado(s) antes do deslogar foram repostos.`)
+            for (const gid of repostos) this.guardarVinculo(num, gid)
+            console.log(`[SUBBOT ${num}] 🔗 ${repostos.length} grupo(s) guardado(s) repostos automaticamente.`)
           }
-          delete this.dados.vinculosAnteriores[num]
+          if (this.dados.vinculosAnteriores?.[num]) delete this.dados.vinculosAnteriores[num]
           this.salvarDados()
         }
         subbotEntry.grupos = [...gruposVinculados]
@@ -863,6 +905,7 @@ class SubbotManager {
       this.dados.subbots[num].ativo = false
       this.dados.subbots[num].status = 'desconectado'
       if (apagarSessao) {
+        if (this.dados.vinculosGuardados?.porNumero) delete this.dados.vinculosGuardados.porNumero[num] // .delsubbot: remoção de propósito
         delete this.dados.subbots[num]
       }
       this.salvarDados()
@@ -901,6 +944,12 @@ class SubbotManager {
     // Restaurar sessões só uma vez por processo, para não abrir sockets duplicados
     if (this.subbotsRestaurados) return
     this.subbotsRestaurados = true
+
+    // Vínculos que já existiam antes desta versão passam a ficar guardados também
+    for (const [n, sb] of Object.entries(this.dados.subbots || {})) {
+      for (const gid of sb.grupos || []) this.guardarVinculo(n, gid)
+    }
+    this.salvarDados()
 
     console.log('[SUBBOTS] 🔍 Verificando sub-bots salvos para inicialização...')
     const salvos = Object.values(this.dados.subbots || {})
