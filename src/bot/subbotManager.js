@@ -464,7 +464,7 @@ class SubbotManager {
     }
 
     const { state, saveCreds } = await useMultiFileAuthState(sessionPath)
-    const { version } = await fetchLatestBaileysVersion()
+    const version = await require('../utils/versaoWhatsApp').versaoWhatsApp()
 
     const queue = new MessageQueue(2, 600) // Rate-limiting leve anti-ban
 
@@ -940,7 +940,7 @@ class SubbotManager {
     }
 
     const { state, saveCreds } = await useMultiFileAuthState(sessionPath)
-    const { version } = await fetchLatestBaileysVersion()
+    const version = await require('../utils/versaoWhatsApp').versaoWhatsApp()
 
     const sock = makeWASocket({
       getMessage: require('../utils/mensagensEnviadas').getMessage,
