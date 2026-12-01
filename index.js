@@ -775,11 +775,12 @@ async function connectSocket() {
           console.error(`Erro ao apagar/recriar sessão:`, e.message)
         }
 
-        // Se houver sub-bots ativos, NÃO mata o processo PM2!
-        // O processo continua vivo atendendo via sub-bots e permitindo ao dono reconectar a mãe via WhatsApp!
-        const subbotsOnline = subbotManager.listarSubbots().filter(s => s.online).length
-        if (subbotsOnline > 0) {
-          console.log(`${GREEN}🛡️ [MODO RESILIENTE] Há ${subbotsOnline} sub-bot(s) ONLINE! O processo continuará ativo.${RESET}`)
+        // Cada sub-bot é independente da mãe: com sub-bots GUARDADOS o processo nunca para, mesmo
+        // que neste momento estejam todos a reconectar (ex.: queda geral do WhatsApp). Antes contava
+        // só os que estavam online nesse instante e, se fossem 0, parava o PM2 e matava todos.
+        const subbotsGuardados = subbotManager.listarSubbots().filter(s => s.ativo).length
+        if (subbotsGuardados > 0) {
+          console.log(`${GREEN}🛡️ [MODO RESILIENTE] Há ${subbotsGuardados} sub-bot(s) guardado(s): o processo continua ativo e eles reconectam sozinhos.${RESET}`)
           console.log(`${CYAN}👉 O Dono pode reconectar a Conexão Principal a qualquer momento usando .conectarmae ou .qrmae através dos sub-bots!${RESET}`)
         } else {
           console.log(`${YELLOW}⚠️ Nenhum sub-bot ativo. Parando o bot no PM2 para nova configuração...${RESET}`)
