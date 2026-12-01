@@ -8,8 +8,8 @@ const https = require('https')
 const baileys = require('@whiskeysockets/baileys')
 
 const VALIDADE_MS = 30 * 60 * 1000
-// Versão aceite conhecida (01/12/2026). Serve de mínimo quando as fontes falham ou estão atrasadas.
-const VERSAO_MINIMA = [2, 3000, 1048960956]
+// Versão do WhatsApp Web do PR #2939 do Baileys (29/11/2026). Mínimo quando as fontes falham ou estão atrasadas.
+const VERSAO_MINIMA = [2, 3000, 1056491763]
 const CABECALHOS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
     'Accept': '*/*',
