@@ -1,24 +1,35 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { versaoWhatsApp, _limpar } = require('../src/utils/versaoWhatsApp')
+const { versaoWhatsApp, VERSAO_MINIMA, _limpar } = require('../src/utils/versaoWhatsApp')
 
-test('usa a versão atual do web.whatsapp.com quando disponível', async () => {
+const SW = 'self.x={"client_revision":1049000000,"y":1}'
+
+test('usa a revisão do sw.js do WhatsApp Web', async () => {
   _limpar()
-  const v = await versaoWhatsApp({ doWeb: async () => ({ version: [2, 3000, 1030000000], isLatest: true }), doBaileys: async () => ({ version: [2, 3000, 1] }) })
-  assert.deepStrictEqual(v, [2, 3000, 1030000000])
+  const v = await versaoWhatsApp({ ler: async url => url.includes('sw.js') ? SW : '{}', doBaileys: async () => ({ version: [2, 3000, 1] }) })
+  assert.deepStrictEqual(v, [2, 3000, 1049000000])
 })
 
-test('sem resposta do web.whatsapp.com usa a do Baileys; guarda 30 min', async () => {
+test('sw.js falha: usa o check-update', async () => {
   _limpar()
-  let chamadas = 0
-  const deps = { agora: () => 1000, doWeb: async () => ({ version: [2, 3000, 9], isLatest: false }), doBaileys: async () => { chamadas++; return { version: [2, 3000, 7] } } }
-  assert.deepStrictEqual(await versaoWhatsApp(deps), [2, 3000, 7])
-  assert.deepStrictEqual(await versaoWhatsApp(deps), [2, 3000, 7])
-  assert.strictEqual(chamadas, 1)
+  const v = await versaoWhatsApp({
+    ler: async url => { if (url.includes('sw.js')) throw new Error('HTTP 400'); return JSON.stringify({ currentVersion: '2.3000.1049500000' }) },
+    doBaileys: async () => ({ version: [2, 3000, 1] })
+  })
+  assert.deepStrictEqual(v, [2, 3000, 1049500000])
 })
 
-test('tudo a falhar: devolve undefined (o Baileys usa a sua versão interna)', async () => {
+test('só a lista do Baileys responde e está atrasada: nunca abaixo do mínimo', async () => {
   _limpar()
-  const v = await versaoWhatsApp({ doWeb: async () => { throw new Error('x') }, doBaileys: async () => { throw new Error('y') } })
-  assert.strictEqual(v, undefined)
+  const v = await versaoWhatsApp({ ler: async () => { throw new Error('HTTP 400') }, doBaileys: async () => ({ version: [2, 3000, 1043857760] }) })
+  assert.deepStrictEqual(v, VERSAO_MINIMA)
+})
+
+test('nada responde: usa o mínimo; e guarda 30 min', async () => {
+  _limpar()
+  let n = 0
+  const deps = { agora: () => 5, ler: async () => { n++; throw new Error('x') }, doBaileys: async () => { throw new Error('y') } }
+  assert.deepStrictEqual(await versaoWhatsApp(deps), VERSAO_MINIMA)
+  await versaoWhatsApp(deps)
+  assert.strictEqual(n, 2)
 })
