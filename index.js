@@ -98,7 +98,7 @@ async function executarConexaoCli(isQrMode = false) {
   }
 
   const { state, saveCreds } = await useMultiFileAuthState(sessionDir)
-  const { version } = await fetchLatestBaileysVersion()
+  const version = await require('./src/utils/versaoWhatsApp').versaoWhatsApp()
 
   const sock = makeWASocket({
     getMessage: require('./src/utils/mensagensEnviadas').getMessage,
@@ -577,7 +577,7 @@ async function connectSocket() {
     }
   }
 
-  const { version } = await fetchLatestBaileysVersion()
+  const version = await require('./src/utils/versaoWhatsApp').versaoWhatsApp()
   const { getGroupMetadataCached } = require('./src/utils/baileys')
 
   const sock = makeWASocket({
