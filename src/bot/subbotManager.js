@@ -633,7 +633,23 @@ class SubbotManager {
 
         // Restaurar SÓ os grupos que o dono da conexão vinculou (.subbot vincular).
         // Antes, todos os grupos em que o número participava eram vinculados sozinhos.
-        const gruposVinculados = this.dados.subbots[num]?.grupos || subbotEntry.grupos || []
+        let gruposVinculados = this.dados.subbots[num]?.grupos || subbotEntry.grupos || []
+        // Religado depois de o WhatsApp o ter deslogado: repõe os grupos que tinha (se nenhum
+        // outro sub-bot os tiver apanhado entretanto). Vale 30 dias.
+        const anteriores = this.dados.vinculosAnteriores?.[num]
+        if (!gruposVinculados.length && anteriores && Date.now() - Number(anteriores.em || 0) < 30 * 24 * 3600 * 1000) {
+          const repostos = (anteriores.grupos || []).filter(gid => {
+            const dono = this.groupToSubbot.get(gid)
+            return !dono || dono === num
+          })
+          if (repostos.length && this.dados.subbots[num]) {
+            this.dados.subbots[num].grupos = repostos
+            gruposVinculados = repostos
+            console.log(`[SUBBOT ${num}] 🔗 ${repostos.length} grupo(s) vinculado(s) antes do deslogar foram repostos.`)
+          }
+          delete this.dados.vinculosAnteriores[num]
+          this.salvarDados()
+        }
         subbotEntry.grupos = [...gruposVinculados]
         for (const gid of subbotEntry.grupos) {
           this.groupToSubbot.set(gid, num)
@@ -730,10 +746,18 @@ class SubbotManager {
           if (avisarGrupos) {
             const reg = this.dados.subbots[num] || {}
             const mainSock = global.primarySocket || global.sock
-            const texto = `⚠️ *SUB-BOT DESLOGADO*\n\nO WhatsApp terminou a sessão do sub-bot *${this.rotulo(num)}*. Os comandos deixam de ser atendidos até religar.\n\n🔄 Para religar: no celular do sub-bot, apague este aparelho em *Aparelhos conectados* (se ainda aparecer) e envie *.conect ${num}* ou *.qr*. Depois, no grupo, envie *.subbot vincular*.`
+            const texto = `⚠️ *SUB-BOT DESLOGADO*\n\nO WhatsApp terminou a sessão do sub-bot *${this.rotulo(num)}*. Os comandos deixam de ser atendidos até religar.\n\n🔄 Para religar: no celular do sub-bot, apague este aparelho em *Aparelhos conectados* (se ainda aparecer) e envie *.conect ${num}* ou *.qr*. Os grupos vinculados voltam sozinhos ao religar.`
             const destinos = new Set()
             if (reg.grupoConexao) destinos.add(reg.grupoConexao)
             if (mainSock) for (const d of destinos) { try { mainSock.sendMessage(d, { text: texto }).catch(() => {}) } catch {} }
+          }
+
+          // Guarda os grupos vinculados: ao religar o mesmo número voltam sozinhos (antes perdiam-se
+          // e o sub-bot religado não respondia em grupo nenhum até novo .subbot vincular).
+          const gruposDele = [...new Set([...(this.dados.subbots[num]?.grupos || []), ...(subbotEntry.grupos || [])])]
+          if (gruposDele.length) {
+            if (!this.dados.vinculosAnteriores) this.dados.vinculosAnteriores = {}
+            this.dados.vinculosAnteriores[num] = { grupos: gruposDele, em: Date.now() }
           }
 
           // Deslogado pelo WhatsApp: sai da lista e da VPS (pasta já apagada acima)
