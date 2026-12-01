@@ -2,18 +2,18 @@ const test = require('node:test')
 const assert = require('node:assert')
 const { versaoWhatsApp, VERSAO_MINIMA, _limpar } = require('../src/utils/versaoWhatsApp')
 
-const SW = 'self.x={"client_revision":1049000000,"y":1}'
+const SW = 'self.x={"client_revision":1057100000,"y":1}'
 
 test('usa a revisão do sw.js do WhatsApp Web', async () => {
   _limpar()
   const v = await versaoWhatsApp({ ler: async url => url.includes('sw.js') ? SW : '{}', doBaileys: async () => ({ version: [2, 3000, 1] }) })
-  assert.deepStrictEqual(v, [2, 3000, 1049000000])
+  assert.deepStrictEqual(v, [2, 3000, 1057100000])
 })
 
 test('sw.js falha (400 no servidor): usa a lista do Baileys se for mais nova que o mínimo', async () => {
   _limpar()
-  const v = await versaoWhatsApp({ ler: async () => { throw new Error('HTTP 400') }, doBaileys: async () => ({ version: [2, 3000, 1049500000] }) })
-  assert.deepStrictEqual(v, [2, 3000, 1049500000])
+  const v = await versaoWhatsApp({ ler: async () => { throw new Error('HTTP 400') }, doBaileys: async () => ({ version: [2, 3000, 1057000000] }) })
+  assert.deepStrictEqual(v, [2, 3000, 1057000000])
 })
 
 test('só a lista do Baileys responde e está atrasada: nunca abaixo do mínimo', async () => {
