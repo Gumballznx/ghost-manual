@@ -71,13 +71,6 @@ const mocksByExact = {
   }
 }
 
-const sessionPrunerPath = require.resolve('../src/utils/sessionPruner')
-require.cache[sessionPrunerPath] = {
-  id: sessionPrunerPath,
-  filename: sessionPrunerPath,
-  loaded: true,
-  exports: { limparArquivosSessao: async () => {} }
-}
 
 const fakeDataLayerPath = require.resolve('../src/utils/firebaseDataLayer')
 require.cache[fakeDataLayerPath] = {
@@ -369,4 +362,63 @@ test('.subbot desvincular de propósito: o grupo não volta ao religar', async (
   subbotManager.vincularGrupo(num, GRUPO_DESTINO)
   subbotManager.desvincularGrupo(GRUPO_DESTINO)
   assert.deepEqual(subbotManager.gruposGuardados(num, '258840000099@s.whatsapp.net'), [])
+})
+
+// ---- Conexão principal (.conectarmae / .qrmae) ----
+const SESSAO_MAE = path.join(ROOT, 'session')
+const sessaoMaeExistia = fs.existsSync(SESSAO_MAE)
+
+async function prepararMae() {
+  global.primaryConnected = false
+  global.primarySocket = null
+  global.sock = null
+  global.aoLigarMae = null
+}
+
+test('.conectarmae: código recusado (401 antes de parear) apaga a sessão a meio e avisa uma vez', { skip: sessaoMaeExistia }, async () => {
+  await prepararMae()
+  let religou = 0
+  global.reconectarMae = async () => { religou++ }
+  const erros = []
+  await subbotManager.conectarMae({ numero: '258841111111', method: 'code', onError: (e) => erros.push(e.message) })
+  const sock = fakeSockets[fakeSockets.length - 1]
+  sock.authState.creds = { registered: false }
+  fs.writeFileSync(path.join(SESSAO_MAE, 'creds.json'), '{}')
+  sock.ev.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: 401 } } } })
+  sock.ev.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: 401 } } } })
+  await new Promise(r => setTimeout(r, 1700))
+  assert.equal(erros.length, 1)
+  assert.equal(fs.existsSync(path.join(SESSAO_MAE, 'creds.json')), false)
+  assert.equal(religou, 0)
+  fs.rmSync(SESSAO_MAE, { recursive: true, force: true })
+})
+
+test('.conectarmae: depois do código (515) passa para a ligação principal e avisa quando abrir', { skip: sessaoMaeExistia }, async () => {
+  await prepararMae()
+  let religou = 0
+  global.reconectarMae = async () => { religou++ }
+  const ligados = []
+  await subbotManager.conectarMae({ numero: '258841111111', method: 'code', onConnected: (n) => ligados.push(n) })
+  const sock = fakeSockets[fakeSockets.length - 1]
+  sock.authState.creds = { registered: true, account: { details: 'ok' } }
+  sock.ev.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: 515 } } } })
+  await new Promise(r => setTimeout(r, 1700))
+  assert.equal(religou, 1)
+  assert.equal(typeof global.aoLigarMae, 'function')
+  global.aoLigarMae('258841111111')
+  assert.deepEqual(ligados, ['258841111111'])
+  global.aoLigarMae = null
+  fs.rmSync(SESSAO_MAE, { recursive: true, force: true })
+})
+
+test('.conectarmae: credenciais de uma tentativa falhada anterior são apagadas antes do novo código', { skip: sessaoMaeExistia }, async () => {
+  await prepararMae()
+  fs.mkdirSync(SESSAO_MAE, { recursive: true })
+  fs.writeFileSync(path.join(SESSAO_MAE, 'creds.json'), JSON.stringify({ registered: false }))
+  fs.writeFileSync(path.join(SESSAO_MAE, 'pre-key-1.json'), '{}')
+  await subbotManager.conectarMae({ numero: '258841111111', method: 'code' })
+  assert.equal(fs.existsSync(path.join(SESSAO_MAE, 'pre-key-1.json')), false)
+  const sock = fakeSockets[fakeSockets.length - 1]
+  sock.ev.removeAllListeners()
+  fs.rmSync(SESSAO_MAE, { recursive: true, force: true })
 })

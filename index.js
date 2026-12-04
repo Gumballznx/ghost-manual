@@ -241,8 +241,9 @@ global.resetAllQueues = () => {
   }
 }
 
-const { iniciarLimpezaSessao } = require('./src/utils/sessionPruner')
-iniciarLimpezaSessao(12)
+// Pre-keys: o próprio Baileys repõe as que faltam no servidor e apaga cada uma quando é usada.
+// Não se apagam pre-keys à mão: as que estão no servidor do WhatsApp são entregues a quem fala
+// com o bot pela primeira vez, e sem a cópia local a mensagem fica por decifrar ("Invalid PreKey ID").
 
 
 
@@ -703,12 +704,11 @@ async function connectSocket() {
         await sock.sendPresenceUpdate('available')
       } catch (e) {}
 
-      if (typeof sock.uploadPreKeys === 'function') {
-        sock.uploadPreKeys(50).then(() => {
-          console.log('[PREKEYS] ✅ 50 novas pre-keys sincronizadas com o WhatsApp com sucesso.')
-        }).catch(err => {
-          console.warn('[PREKEYS] Aviso ao sincronizar pre-keys:', err?.message || err)
-        })
+      // Ligação feita por .conectarmae / .qrmae que passou para aqui: avisa quem pediu
+      if (typeof global.aoLigarMae === 'function') {
+        const avisar = global.aoLigarMae
+        global.aoLigarMae = null
+        try { avisar(sock.user?.id ? String(sock.user.id).split(':')[0].split('@')[0] : '') } catch {}
       }
 
       // Sincronizar LIDs de Dono e Subdonos (USync / Signal Protocol)
@@ -1019,5 +1019,9 @@ async function iniciarBots() {
 iniciarBots().catch(err => {
   console.error('[FATAL] Erro ao iniciar bots:', err.message)
 })
+
+// O .conectarmae / .qrmae (subbotManager) pareia a mãe e depois entrega-a a esta ligação, que
+// tem a reconexão automática e o tratamento completo das mensagens.
+global.reconectarMae = () => connectSocket()
 
 module.exports = { connectSocket }
