@@ -9,7 +9,6 @@ const {
   fetchLatestBaileysVersion
 } = require('@whiskeysockets/baileys')
 const { getGroupMetadataCached, isLeaderCheck, isSubdonoCheck, getSenderCandidateKeys, sessaoPareada } = require('../utils/baileys')
-const { limparArquivosSessao } = require('../utils/sessionPruner')
 const MessageQueue = require('../utils/queue')
 const QRCode = require('qrcode')
 
@@ -596,7 +595,8 @@ class SubbotManager {
           if (retry < 3) {
             const t = setTimeout(() => requestPairing(retry + 1), 3500)
             this.pairingTimeouts.set(timeoutKey, t)
-          } else if (typeof onError === 'function') {
+          } else if (!erroAvisado && typeof onError === 'function') {
+            erroAvisado = true
             onError(err)
           }
         }
@@ -696,14 +696,6 @@ class SubbotManager {
         for (const gid of subbotEntry.grupos) {
           this.groupToSubbot.set(gid, num)
         }
-
-        // Upload de pre-keys
-        if (typeof sock.uploadPreKeys === 'function') {
-          sock.uploadPreKeys(50).catch(() => {})
-        }
-
-        // Limpeza periódica de pre-keys antigas
-        limparArquivosSessao(sessionPath).catch(() => {})
 
         if (typeof onConnected === 'function') {
           onConnected(num)
@@ -1012,6 +1004,19 @@ class SubbotManager {
       global.sock = null
     }
 
+    // Credenciais de uma tentativa anterior que nunca chegou a parear: começa do zero
+    // (reaproveitá-las fazia o WhatsApp recusar cada novo código com 401).
+    try {
+      const credsPath = path.join(sessionPath, 'creds.json')
+      if (fs.existsSync(credsPath) && !sessaoPareada(JSON.parse(fs.readFileSync(credsPath, 'utf8')))) {
+        fs.rmSync(sessionPath, { recursive: true, force: true })
+        fs.mkdirSync(sessionPath, { recursive: true })
+      }
+    } catch {
+      try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch {}
+      try { fs.mkdirSync(sessionPath, { recursive: true }) } catch {}
+    }
+
     const { state, saveCreds } = await useMultiFileAuthState(sessionPath)
     const version = await require('../utils/versaoWhatsApp').versaoWhatsApp()
 
@@ -1036,6 +1041,8 @@ class SubbotManager {
 
     let qrAttempts = 0
     let pairingTimeout = null
+    let ligou = false
+    let erroAvisado = false
 
     // Envoltório de mensagens da conexão mãe usando a messageQueue global
     const originalSendMessage = sock.sendMessage.bind(sock)
@@ -1074,7 +1081,8 @@ class SubbotManager {
           console.error(`[CONEXÃO PRINCIPAL] ❌ Erro ao solicitar código:`, err.message)
           if (retry < 3) {
             pairingTimeout = setTimeout(() => requestPairing(retry + 1), 3000)
-          } else if (typeof onError === 'function') {
+          } else if (!erroAvisado && typeof onError === 'function') {
+            erroAvisado = true
             onError(err)
           }
         }
@@ -1090,7 +1098,8 @@ class SubbotManager {
       if (qr && method === 'qr') {
         qrAttempts++
         if (qrAttempts > 5) {
-          if (typeof onError === 'function') {
+          if (!erroAvisado && typeof onError === 'function') {
+            erroAvisado = true
             onError(new Error('Limite de 5 tentativas de QR Code para Conexão Principal atingido.'))
           }
           try { sock.ws?.close() } catch {}
@@ -1128,10 +1137,7 @@ class SubbotManager {
           }
         } catch {}
 
-        if (typeof sock.uploadPreKeys === 'function') {
-          sock.uploadPreKeys(50).catch(() => {})
-        }
-
+        ligou = true
         if (typeof onConnected === 'function') {
           onConnected(num || sock.user?.id)
         }
@@ -1144,6 +1150,36 @@ class SubbotManager {
           global.messageQueue.flush()
           global.messageQueue.pause()
         }
+        if (pairingTimeout) { clearTimeout(pairingTimeout); pairingTimeout = null }
+        try { sock.ev.removeAllListeners() } catch {}
+        if (global.primarySocket === sock) { global.primarySocket = null; global.sock = null }
+
+        const pareada = sessaoPareada(sock.authState?.creds)
+        const deslogada = reason === DisconnectReason.loggedOut || reason === DisconnectReason.forbidden
+        if (!pareada || deslogada) {
+          // Código/QR não aceite, expirado ou recusado: apaga as credenciais a meio, senão a próxima
+          // tentativa reaproveita-as e o WhatsApp responde 401 vezes sem conta.
+          try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch {}
+          try { fs.mkdirSync(sessionPath, { recursive: true }) } catch {}
+          console.log(`[CONEXÃO PRINCIPAL] Sessão descartada (código ${reason}).`)
+          if (!erroAvisado && typeof onError === 'function') {
+            erroAvisado = true
+            onError(new Error(ligou
+              ? `A conexão principal foi desligada pelo WhatsApp (código ${reason}). Gere um novo código para voltar a ligar.`
+              : `O código de pareamento expirou ou foi recusado antes da conexão (código ${reason}). Gere um novo e digite-o logo depois de recebê-lo.`))
+          }
+          return
+        }
+
+        // Pareada (ex.: 515 logo depois de digitar o código, ou queda de rede): passa para a
+        // ligação principal do index.js, que reconecta sozinha e trata todas as mensagens.
+        if (!ligou && typeof onConnected === 'function') global.aoLigarMae = onConnected
+        setTimeout(() => {
+          if (global.primaryConnected) return
+          if (typeof global.reconectarMae === 'function') {
+            global.reconectarMae().catch(err => console.error('[CONEXÃO PRINCIPAL] Erro ao religar:', err.message))
+          }
+        }, 1500)
       }
     })
 
