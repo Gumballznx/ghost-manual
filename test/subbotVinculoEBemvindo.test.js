@@ -411,7 +411,7 @@ test('.conectarmae: depois do código (515) passa para a ligação principal e a
   fs.rmSync(SESSAO_MAE, { recursive: true, force: true })
 })
 
-test('.conectarmae: credenciais de uma tentativa falhada anterior são apagadas antes do novo código', { skip: sessaoMaeExistia }, async () => {
+test('.conectarmae: credenciais antigas são apagadas antes do novo código', { skip: sessaoMaeExistia }, async () => {
   await prepararMae()
   fs.mkdirSync(SESSAO_MAE, { recursive: true })
   fs.writeFileSync(path.join(SESSAO_MAE, 'creds.json'), JSON.stringify({ registered: false }))
@@ -421,4 +421,20 @@ test('.conectarmae: credenciais de uma tentativa falhada anterior são apagadas 
   const sock = fakeSockets[fakeSockets.length - 1]
   sock.ev.removeAllListeners()
   fs.rmSync(SESSAO_MAE, { recursive: true, force: true })
+})
+
+test('sub-bot: um 403 isolado não apaga a sessão (só 3 seguidos sem ligar pelo meio)', async () => {
+  subbotManager.dados = { subbots: {}, autorizados: ['258840000099'], versaoVinculo: 2 }
+  subbotManager.activeSubbots.clear()
+  subbotManager.groupToSubbot.clear()
+  const num = '258844444444'
+  await subbotManager.conectarSubbot({ numero: num, method: 'code', grupoId: GRUPO_CONEXAO, autorJid: '258840000099@s.whatsapp.net' })
+  const sock = fakeSockets[fakeSockets.length - 1]
+  sock.user = { id: `${num}:1@s.whatsapp.net` }
+  sock.ev.emit('connection.update', { connection: 'open' })
+  await new Promise(r => setTimeout(r, 10))
+  sock.ev.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: 403 } } } })
+  await new Promise(r => setTimeout(r, 50))
+  assert.ok(subbotManager.dados.subbots[num], 'o sub-bot continua guardado para reconectar')
+  sock.ev.removeAllListeners()
 })
