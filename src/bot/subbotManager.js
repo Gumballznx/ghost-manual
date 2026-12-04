@@ -664,6 +664,7 @@ class SubbotManager {
         subbotEntry.status = 'online'
         subbotEntry.jaConectou = true // ficou online nesta execução do processo
         subbotEntry.reconnectAttempts = 0
+        if (this.forbiddenSeguidos) this.forbiddenSeguidos.delete(num)
         if (this.dados.subbots[num]) {
           this.dados.subbots[num].status = 'online'
           this.salvarDados()
@@ -742,7 +743,13 @@ class SubbotManager {
           return
         }
 
-        const isLoggedOut = reason === DisconnectReason.loggedOut || reason === DisconnectReason.forbidden
+        // 403 pode ser passageiro (ex.: logo a seguir a um 503 do WhatsApp): só apaga a sessão
+        // depois de 3 seguidos sem nenhuma ligação aberta pelo meio. 401 é definitivo.
+        if (!this.forbiddenSeguidos) this.forbiddenSeguidos = new Map()
+        const n403 = reason === DisconnectReason.forbidden ? (this.forbiddenSeguidos.get(num) || 0) + 1 : 0
+        this.forbiddenSeguidos.set(num, n403)
+        const isLoggedOut = reason === DisconnectReason.loggedOut || n403 >= 3
+        if (isLoggedOut) this.forbiddenSeguidos.delete(num)
 
         if (isLoggedOut) {
           console.log(`[SUBBOT ${num}] ⚠️ Sessão encerrada/deslogada pelo WhatsApp. Apagando arquivos da sessão...`)
@@ -1004,18 +1011,11 @@ class SubbotManager {
       global.sock = null
     }
 
-    // Credenciais de uma tentativa anterior que nunca chegou a parear: começa do zero
-    // (reaproveitá-las fazia o WhatsApp recusar cada novo código com 401).
-    try {
-      const credsPath = path.join(sessionPath, 'creds.json')
-      if (fs.existsSync(credsPath) && !sessaoPareada(JSON.parse(fs.readFileSync(credsPath, 'utf8')))) {
-        fs.rmSync(sessionPath, { recursive: true, force: true })
-        fs.mkdirSync(sessionPath, { recursive: true })
-      }
-    } catch {
-      try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch {}
-      try { fs.mkdirSync(sessionPath, { recursive: true }) } catch {}
-    }
+    // Pedido explícito de novo código/QR com a mãe offline: começa sempre do zero. Credenciais
+    // antigas (tentativa falhada ou sessão já desligada no celular) faziam o WhatsApp recusar
+    // cada novo código com 401, ou nem chegava a pedir código.
+    try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch {}
+    try { fs.mkdirSync(sessionPath, { recursive: true }) } catch {}
 
     const { state, saveCreds } = await useMultiFileAuthState(sessionPath)
     const version = await require('../utils/versaoWhatsApp').versaoWhatsApp()

@@ -248,6 +248,8 @@ global.resetAllQueues = () => {
 
 
 let reconnectAttempts = 0
+let forbiddenSeguidos = 0
+const LIMITE_FORBIDDEN = 3
 let primeiraConexaoDoProcesso = true
 const MAX_RECONNECT_DELAY = 30000
 let chosenMethod = null
@@ -657,8 +659,15 @@ async function connectSocket() {
     return res
   }
 
+  let jaFechou = false
   sock.ev.on("connection.update", async (update) => {
     const { connection, lastDisconnect, qr } = update
+    // Cada socket só trata UMA queda: um segundo 'close' do mesmo socket (ex.: 503 e logo 403)
+    // agendava outra reconexão ou apagava a sessão de uma ligação que já ia ser refeita.
+    if (connection === "close") {
+      if (jaFechou) return
+      jaFechou = true
+    }
 
     if (qr) {
       try {
@@ -683,6 +692,7 @@ async function connectSocket() {
 
     if (connection === "open") {
       global.sockConnected = true
+      forbiddenSeguidos = 0
       global.primaryConnected = true
       global.sock = sock
       global.primarySocket = sock
@@ -758,7 +768,12 @@ async function connectSocket() {
       const reasonName = Object.entries(DisconnectReason).find(([key, value]) => value === reason)?.[0] || "UNKNOWN"
       console.log(`${YELLOW}[ DESCONECTADO ] - RAZÃO ${reason} (${reasonName})${RESET}`)
 
-      const isLoggedOut = reason === DisconnectReason.loggedOut || reason === DisconnectReason.forbidden
+      // 401 = o aparelho foi desligado no celular: definitivo. 403 pode ser passageiro (veio logo a
+      // seguir a um 503 do WhatsApp e apagou uma mãe que estava boa): só conta como banida
+      // depois de 3 seguidos sem nenhuma ligação aberta pelo meio.
+      if (reason === DisconnectReason.forbidden) forbiddenSeguidos++
+      const isLoggedOut = reason === DisconnectReason.loggedOut ||
+        (reason === DisconnectReason.forbidden && forbiddenSeguidos >= LIMITE_FORBIDDEN)
 
       publicarPresenca('principal', 'OFFLINE', sock, isLoggedOut ? 'banido_ou_desconectado' : 'desconectado').catch(() => {})
 
