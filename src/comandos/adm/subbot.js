@@ -342,11 +342,13 @@ module.exports = async (sock, msg, from, sender, text) => {
       '┊'
     ]
 
+    const liderSub = subbotManager.getSubbotConectorLider()
     for (let i = 0; i < lista.length; i++) {
       const sb = lista[i]
       const qtdGrupos = sb.grupos ? sb.grupos.length : 0
-      linhas.push(`┊•.̇𖥨֗📱⭟ *Sub-Bot #${i + 1}:* ${subbotManager.rotulo(sb.numero)}`)
-      linhas.push(`┊      Status: *🟢 Online*`)
+      const ehLider = !global.primaryConnected && liderSub && liderSub.numero === sb.numero
+      linhas.push(`┊•.̇𖥨֗📱⭟ *Sub-Bot #${i + 1}:* ${subbotManager.rotulo(sb.numero)}${ehLider ? ' 👑 *(Líder)*' : ''}`)
+      linhas.push(`┊      Status: *🟢 Online*${ehLider ? ' _(Conector da hora)_' : ''}`)
       linhas.push(`┊      Dono: ${donoDoSubbot(sb, mencoesDonos)}`)
       linhas.push(`┊      Grupos atendidos: *${qtdGrupos}*`)
       linhas.push('┊')
@@ -729,6 +731,7 @@ async function executarConexaoSubbot(sock, msg, from, sender, rawNumber, prefix)
       numero: cleanNumber,
       grupoId: from.endsWith('@g.us') ? from : null,
       autorJid: sender,
+      conectorSock: sock,
       onPairingCode: async (formattedCode, rawCode) => {
         if (codigoEnviado) return
         codigoEnviado = true

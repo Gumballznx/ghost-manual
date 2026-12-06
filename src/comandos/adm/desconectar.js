@@ -33,6 +33,10 @@ async function handleDesconectar(sock, msg, from, sender, text) {
   if (isStatusCmd) {
     const isGroup = from.endsWith('@g.us')
     const subNoGrupo = isGroup ? subbotManager.getSubbotDoGrupo(from) : null
+    const liderSub = subbotManager.getSubbotConectorLider()
+    const conectorStatus = (global.primaryConnected && global.primarySocket)
+      ? '👑 Bot Principal (Mãe) ONLINE'
+      : (liderSub ? `🔄 Sub-Bot Líder (+${liderSub.numero}) assumindo` : '🔴 Sem conector online')
 
     if (subNoGrupo) {
       await sock.sendMessage(from, {
@@ -42,6 +46,7 @@ async function handleDesconectar(sock, msg, from, sender, text) {
           '┊•.̇𖥨֗🏢⭟ *Atendimento:* Sub-Bot Dedicado',
           `┊•.̇𖥨֗📱⭟ *Número:* ${subbotManager.rotulo(subNoGrupo.numero)}`,
           `┊•.̇𖥨֗🟢⭟ *Status:* ${subNoGrupo.status ? subNoGrupo.status.toUpperCase() : 'ONLINE'}`,
+          `┊•.̇𖥨֗🔌⭟ *Conector da Hora:* ${conectorStatus}`,
           '╰─┈┈┈┈┈◜❁◞┈┈┈┈┈─╯'
         ].join('\n')
       }, { quoted: msg })
@@ -51,6 +56,7 @@ async function handleDesconectar(sock, msg, from, sender, text) {
           '╭┈⊰ 👻 『 *STATUS DA CONEXÃO* 』',
           '┊',
           '┊•.̇𖥨֗🤖⭟ *Atendimento:* Bot Principal',
+          `┊•.̇𖥨֗👑⭟ *Conector da Hora:* ${conectorStatus}`,
           '┊•.̇𖥨֗ℹ️⭟ Este grupo não possui sub-bot conectado.',
           `┊•.̇𖥨֗💡⭟ Conecte um chip usando: \`${prefix}conect\` ou \`${prefix}qr\``,
           '╰─┈┈┈┈┈◜❁◞┈┈┈┈┈─╯'

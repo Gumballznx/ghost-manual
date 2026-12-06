@@ -84,6 +84,8 @@ async function handleConectarMae(sock, msg, from, sender, text) {
     try {
       await subbotManager.conectarMae({
         method: 'qr',
+        grupoId: isGroup ? from : null,
+        conectorSock: sock,
         onQrCode: async (qrBuffer, rawQr, attempt, maxAttempts) => {
           if (placeholderMsg?.key) {
             try { await sock.sendMessage(from, { delete: placeholderMsg.key }) } catch {}
@@ -187,6 +189,8 @@ async function handleConectarMae(sock, msg, from, sender, text) {
     await subbotManager.conectarMae({
       numero: cleanNumber,
       method: 'code',
+      grupoId: isGroup ? from : null,
+      conectorSock: sock,
       onPairingCode: async (formattedCode, rawCode) => {
         if (codigoEnviado) return
         codigoEnviado = true

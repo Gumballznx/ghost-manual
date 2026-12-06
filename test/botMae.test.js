@@ -61,3 +61,45 @@ test('aviso de grupo não autorizado só para comandos de ligação e uma vez po
   botMae.definirAutorizacao(G2, true)
   assert.strictEqual(botMae.deveAvisarNaoAutorizado(G2, '.conect 258851088066', t0 + 30 * 60_000), false)
 })
+
+test('botMaeCmd: avisa quando grupo ja esta autorizado ou ja foi removido', async () => {
+  const path = require('path')
+  const fakeBaileys = {
+    isOwnerCheck: () => true,
+    isSubdonoCheck: () => false
+  }
+  const fakeSm = {
+    atualizarConviteGrupo: async () => '',
+    salvarCodigoConviteGrupo: () => true,
+    obterCodigoConviteGrupo: () => ''
+  }
+  const origLoad = Module._load
+  Module._load = function (req, ...r) {
+    if (req.endsWith('configManager')) return fake
+    if (req.endsWith('baileys')) return fakeBaileys
+    if (req.endsWith('config.json')) return { prefix: '.' }
+    if (req.endsWith('subbotManager')) return fakeSm
+    return origLoad.call(this, req, ...r)
+  }
+  const cmdPath = path.resolve(__dirname, '../src/comandos/adm/botMaeCmd.js')
+  delete require.cache[cmdPath]
+  const botMaeCmd = require('../src/comandos/adm/botMaeCmd')
+  Module._load = origLoad
+
+  const enviadas = []
+  const sock = { sendMessage: async (_jid, payload) => { enviadas.push(payload.text) } }
+  const G3 = '120363000000000003@g.us'
+  const sender = '258870000000@s.whatsapp.net'
+
+  await botMaeCmd(sock, {}, G3, sender, '.botmae remover')
+  assert.match(enviadas[0], /JÁ REMOVIDO/)
+
+  await botMaeCmd(sock, {}, G3, sender, '.botmae autorizar')
+  assert.match(enviadas[1], /BOT MÃE AUTORIZADO/)
+
+  await botMaeCmd(sock, {}, G3, sender, '.botmae autorizar')
+  assert.match(enviadas[2], /JÁ AUTORIZADO/)
+
+  await botMaeCmd(sock, {}, G3, sender, '.botmae remover')
+  assert.match(enviadas[3], /BOT MÃE REMOVIDO/)
+})

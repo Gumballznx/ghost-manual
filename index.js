@@ -268,7 +268,15 @@ function agendarReconexao(delayMs) {
 }
 
 async function processarMensagemIndividual(sock, msg) {
-  if (!msg || !msg.message) return
+  if (!msg || !msg.message) {
+    if (sock === global.primarySocket && msg?.messageStubType === 2) {
+      const jid = msg?.key?.remoteJid || ''
+      const quem = String(msg?.key?.participant || jid).replace(/\D/g, '').slice(-3)
+      const motivo = (msg?.messageStubParameters || []).map(x => String(x).slice(0, 80)).join(' | ')
+      console.log(`[MAE] [NAO DECIFRADA ${new Date().toISOString()}] chat=${jid.slice(0, 12)} de=***${quem} fromMe=${!!msg?.key?.fromMe} stubType=2 motivo=${motivo || '-'}`)
+    }
+    return
+  }
 
   // Marca mensagens que chegaram por um sub-bot (qualquer socket que não seja o principal).
   // Usado por isLeaderCheck para não tratar fromMe de sub-bot como Dono. Não enumerável
@@ -457,6 +465,8 @@ async function processarEventoParticipantesGrupo(sock, update) {
       }
     }
 
+    await subbotManager.tratarEventoParticipantesSubbot(sock, update)
+
     // Se o grupo tem sub-bot ativo e online, quem processa os eventos de grupo é o sub-bot (evita duplicação)
     if (isPrimarySock && update?.id && subbotManager.temSubbotAtivoNoGrupo(update.id)) {
       return
@@ -588,6 +598,8 @@ async function connectSocket() {
     browser: ["Ubuntu", "Chrome", "20.0.04"],
     auth: state,
     emitOwnEvents: true,
+    syncFullHistory: false,
+    shouldSyncHistoryMessage: () => false,
     markOnlineOnConnect: true,
     keepAliveIntervalMs: 30000,
     connectTimeoutMs: 60000,
@@ -703,10 +715,12 @@ async function connectSocket() {
         await sock.sendPresenceUpdate('available')
       } catch (e) {}
 
-      if (typeof sock.uploadPreKeys === 'function') {
-        sock.uploadPreKeys(50).then(() => {
-          console.log('[PREKEYS] ✅ 50 novas pre-keys sincronizadas com o WhatsApp com sucesso.')
-        }).catch(err => {
+      if (typeof sock.uploadPreKeysToServerIfRequired === 'function') {
+        sock.uploadPreKeysToServerIfRequired().catch(err => {
+          console.warn('[PREKEYS] Aviso ao verificar pre-keys:', err?.message || err)
+        })
+      } else if (typeof sock.uploadPreKeys === 'function') {
+        sock.uploadPreKeys(50).catch(err => {
           console.warn('[PREKEYS] Aviso ao sincronizar pre-keys:', err?.message || err)
         })
       }
@@ -732,6 +746,9 @@ async function connectSocket() {
             console.log(`[SYNC-GRUPOS] 👥 Mapeando participantes de ${gids.length} grupo(s)...`)
             for (const gid of gids) {
               await mapearGrupo(sock, gid)
+              if (botMae.grupoAutorizado(gid)) {
+                subbotManager.atualizarConviteGrupo(sock, gid).catch(() => {})
+              }
             }
           }
         } catch (e) {
@@ -793,6 +810,8 @@ async function connectSocket() {
           })
         }
       } else {
+        try { sock.ev.removeAllListeners() } catch {}
+        try { sock.ws?.close() } catch {}
         reconnectAttempts++
         const delay = Math.min(3000 * Math.pow(2, reconnectAttempts - 1), MAX_RECONNECT_DELAY)
         if (agendarReconexao(delay)) {

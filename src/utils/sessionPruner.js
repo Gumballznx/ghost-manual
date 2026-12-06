@@ -18,8 +18,8 @@ async function limparArquivosSessao(sessionDir = './session') {
         const nextPreKeyId = Number(creds?.nextPreKeyId || creds?.firstUnuploadedPreKeyId)
         if (!nextPreKeyId || isNaN(nextPreKeyId)) return
 
-        // Manter com segurança as últimas 150 pre-keys antes do nextPreKeyId
-        const minKeepId = Math.max(1, nextPreKeyId - 150)
+        // Manter com segurança as últimas 500 pre-keys antes do nextPreKeyId
+        const minKeepId = Math.max(1, nextPreKeyId - 500)
 
         const files = await fs.promises.readdir(sessionDir)
         let deletedCount = 0

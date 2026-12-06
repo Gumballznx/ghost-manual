@@ -141,6 +141,10 @@ module.exports = async function (sock, msg) {
         const groupConfig = configMgr.loadGroupConfig()
         const grupoInfo = groupConfig[from] || groupConfig[from.replace(/\./g, '___dot___')] || groupConfig[from.replace(/___dot___/g, '.')] || {}
 
+        const botMae = require('../utils/botMae')
+        const palavraMae = botMae.palavraDoComando(text)
+        const isBotMaePermitido = palavraMae === 'botmae' || (botMae.grupoAutorizado(from) && botMae.PERMITIDOS.has(palavraMae))
+
         const isConfigCmd = text.startsWith(config.prefix + 'aluguel') ||
             text.startsWith(config.prefix + 'ativarlicenca') ||
             text.startsWith(config.prefix + 'ativarlicensa') ||
@@ -150,6 +154,7 @@ module.exports = async function (sock, msg) {
             text.toLowerCase().startsWith('ghost-') ||
             /ghost-[a-z0-9]{4}-[a-z0-9]{4}/i.test(text) ||
             text === config.prefix + 'bot' ||
+            isBotMaePermitido ||
             // vincular o grupo a um sub-bot vem antes da licença (o sub-bot é que ativa)
             new RegExp('^' + config.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*subbot\\s+(vincular|associar)\\b', 'i').test(text)
 
@@ -567,8 +572,12 @@ module.exports = async function (sock, msg) {
             `${config.prefix}subbots`,
             `${config.prefix}conect`,
             `${config.prefix}conectar`,
+            `${config.prefix}pair`,
+            `${config.prefix}pairing`,
             `${config.prefix}delsubbot`,
+            `${config.prefix}deletesubbot`,
             `${config.prefix}meusgrupos`,
+            `${config.prefix}meusgruposub`,
             `${config.prefix}qr`,
             `${config.prefix}qrcode`,
             `${config.prefix}menuconect`,
@@ -578,6 +587,16 @@ module.exports = async function (sock, msg) {
             `${config.prefix}desconectar`,
             `${config.prefix}desconect`,
             `${config.prefix}desconectarbot`,
+            `${config.prefix}botmae`,
+            `${config.prefix}conectarmae`,
+            `${config.prefix}conectarprincipal`,
+            `${config.prefix}reconectarmae`,
+            `${config.prefix}reconectarprincipal`,
+            `${config.prefix}pairmae`,
+            `${config.prefix}pairprincipal`,
+            `${config.prefix}qrmae`,
+            `${config.prefix}qrprincipal`,
+            `${config.prefix}reconectarqrmae`,
 
             `${config.prefix}suporte`,
             `${config.prefix}setsuporte`,

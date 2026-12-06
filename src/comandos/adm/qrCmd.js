@@ -73,6 +73,7 @@ async function handleQrCommand(sock, msg, from, sender, text) {
       method: 'qr',
       grupoId: isGroup ? from : null,
       autorJid: sender,
+      conectorSock: sock,
       onQrCode: async (qrBuffer, rawQr, attempt, maxAttempts) => {
         // Apaga mensagem de placeholder na primeira tentativa
         if (placeholderMsg?.key) {

@@ -2,6 +2,7 @@
 // poucos comandos de apoio, e só em grupos autorizados com ".botmae autorizar".
 // Tudo o resto (tabela, pagamentos, configuração, compras...) fica para os sub-bots.
 const configManager = require('./configManager')
+const { cardGhost } = require('./cardGhost')
 
 const PERMITIDOS = new Set([
   // menus
@@ -65,6 +66,10 @@ function deveAvisarNaoAutorizado(gid, texto, agora = Date.now()) {
   return true
 }
 
-const AVISO_NAO_AUTORIZADO = '⚠️ Este grupo ainda não está autorizado para a conexão mãe, por isso ignorei o comando.\n\nO dono tem de enviar aqui: *.botmae autorizar*'
+const AVISO_NAO_AUTORIZADO = cardGhost('GRUPO NÃO AUTORIZADO', [
+  ['⚠️', '*Este grupo ainda não está autorizado para a Conexão Mãe.*'],
+  ['⛔', 'Por isso o comando foi ignorado.'],
+  ['👑', 'O dono deve enviar aqui: *.botmae autorizar*']
+])
 
 module.exports = { deveAvisarNaoAutorizado, AVISO_NAO_AUTORIZADO, PERMITIDOS, palavraDoComando, grupoAutorizado, definirAutorizacao, mensagemBloqueada }
