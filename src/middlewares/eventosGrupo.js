@@ -28,6 +28,15 @@ function grupoAutorizado(groupId) {
     return true
 }
 
+// No Baileys 7.x os participantes chegam como objetos ({ id, phoneNumber, admin }) e não só como texto
+function extrairJidParticipante(participant) {
+    if (typeof participant === 'string') return participant
+    if (participant && typeof participant === 'object') {
+        return participant.id || participant.jid || participant.phoneNumber || ''
+    }
+    return ''
+}
+
 module.exports = async (sock, update) => {
     const groupId = update.id
 
@@ -35,13 +44,15 @@ module.exports = async (sock, update) => {
 
     if (!grupoAutorizado(groupId)) return
 
-    const author = update.author || null
-    const authorNumber = author ? author.split('@')[0] : 'Desconhecido'
+    const author = extrairJidParticipante(update.author) || null
+    const authorNumber = author ? author.split('@')[0].split(':')[0] : 'Desconhecido'
 
     const participants = update.participants || []
 
-    for (const participant of participants) {
-        const numero = participant.split('@')[0]
+    for (const rawParticipant of participants) {
+        const participant = extrairJidParticipante(rawParticipant)
+        if (!participant) continue
+        const numero = participant.split('@')[0].split(':')[0]
 
         try {
             switch (update.action) {
