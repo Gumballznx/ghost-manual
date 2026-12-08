@@ -40,6 +40,7 @@ async function handleMenuConect(sock, msg, from, sender, text) {
     '╭┈❁ *🔌 MÉTODOS DE CONEXÃO*',
     '┊',
     `┊•.̇𖥨֗👻⭟${prefix}conect <numero>`,
+    `┊•.̇𖥨֗👻⭟${prefix}code <numero>`,
     `┊•.̇𖥨֗👻⭟${prefix}qr`,
     '╰─┈┈┈┈┈◜❁◞┈┈┈┈┈─╯'
   ].join('\n')

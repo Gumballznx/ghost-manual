@@ -9,7 +9,7 @@ const PERMITIDOS = new Set([
   'menunano', 'menunanos', 'menuprefix', 'menuprefixo', 'prefixmenu', 'prefixos', 'painelconect',
   'conexoes', 'configurarmenu', 'nano', 'nanos', 'ajuda', 'help', 'ping',
   // ligação e gestão de sub-bots
-  'conect', 'conectar', 'qr', 'qrcode', 'subbot', 'subbots', 'delsubbot', 'deletesubbot', 'meusgrupos',
+  'conect', 'conectar', 'code', 'qr', 'qrcode', 'subbot', 'subbots', 'delsubbot', 'deletesubbot', 'meusgrupos',
   'meusgruposub', 'desconectar', 'desconect', 'desconectarbot', 'statusconect',
   'conectarmae', 'conectarprincipal', 'reconectarmae', 'reconectarprincipal', 'pairmae', 'pairprincipal',
   'qrmae', 'qrprincipal',
@@ -51,7 +51,7 @@ function mensagemBloqueada(gid, texto) {
 }
 
 // Comandos de ligação de sub-bots: se a mãe os ignorar por o grupo não estar autorizado, avisa
-const COMANDOS_LIGACAO = new Set(['conect', 'conectar', 'qr', 'qrcode', 'subbot', 'subbots'])
+const COMANDOS_LIGACAO = new Set(['conect', 'conectar', 'code', 'qr', 'qrcode', 'subbot', 'subbots'])
 const avisados = new Map() // grupo -> quando foi avisado
 const JANELA_AVISO_MS = 10 * 60 * 1000
 

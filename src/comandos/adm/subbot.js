@@ -30,17 +30,17 @@ module.exports = async (sock, msg, from, sender, text) => {
 
   const args = trimmed.slice(prefix.length).trim().split(/\s+/)
   // ".conect258851088066" (colado) vira ".conect 258851088066"
-  const colado = (args[0] || '').match(/^(conect|conectar)(\+?\d{8,})$/i)
+  const colado = (args[0] || '').match(/^(conect|conectar|code)(\+?\d{8,})$/i)
   if (colado) args.splice(0, 1, colado[1], colado[2])
   // ".conect 258 851088066" (número partido em pedaços): junta os pedaços
-  if (/^(conect|conectar)$/i.test(args[0] || '') && args.length > 2 && args.slice(1).every(a => /^\+?\d+$/.test(a))) {
+  if (/^(conect|conectar|code)$/i.test(args[0] || '') && args.length > 2 && args.slice(1).every(a => /^\+?\d+$/.test(a))) {
     const junto = args.slice(1).join('').replace(/^\+/, '')
     if (junto.length >= 9 && junto.length <= 13) args.splice(1, args.length - 1, junto)
   }
   const command = (args[0] || '').toLowerCase()
 
   const isSubbotCmd = command === 'subbot' || command === 'subbots'
-  const isConectCmd = command === 'conect' || command === 'conectar'
+  const isConectCmd = command === 'conect' || command === 'conectar' || command === 'code'
   const isDelSubbotCmd = command === 'delsubbot' || command === 'deletesubbot'
   const isMeusGruposCmd = command === 'meusgrupos' || command === 'meusgruposub'
 

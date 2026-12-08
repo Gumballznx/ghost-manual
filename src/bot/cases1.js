@@ -567,6 +567,7 @@ module.exports = async function (sock, msg) {
             `${config.prefix}subbots`,
             `${config.prefix}conect`,
             `${config.prefix}conectar`,
+            `${config.prefix}code`,
             `${config.prefix}delsubbot`,
             `${config.prefix}meusgrupos`,
             `${config.prefix}qr`,
